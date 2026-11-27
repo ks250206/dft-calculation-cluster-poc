@@ -10,6 +10,9 @@ if [[ ${1:-} == init ]]; then
         ln "$tmp" /keys/munge.key || test -s /keys/munge.key
         rm -f "$tmp"
     fi
+    for user in $(getent group dft-users | cut -d: -f4 | tr , ' '); do
+        install -d -m 0700 -o "$user" -g "$user" "/home/$user"
+    done
     chown lab:lab /project
     chmod 0750 /project
     chown slurm:slurm /var/lib/slurm/controller
@@ -22,7 +25,15 @@ install -m 0400 -o munge -g munge /keys/munge.key /etc/munge/munge.key
 runuser -u munge -- /usr/sbin/munged
 case "${1:-}" in
     control) exec /usr/sbin/slurmctld -D ;;
-    web)     exec runuser -u lab -- python3 /opt/dft/web/server.py --container ;;
+    web)
+        install -d -m 0700 /var/lib/dft-auth
+        (umask 077; touch /var/lib/dft-auth/passwords)
+        install -d /run/dbus
+        dbus-uuidgen --ensure=/etc/machine-id
+        dbus-daemon --system --fork --nopidfile
+        # cockpit-session performs PAM login and starts an unprivileged per-user bridge.
+        exec runuser -u cockpit-wsinstance -- /usr/lib/cockpit/cockpit-ws --no-tls --port=8787
+        ;;
     worker)  exec /usr/sbin/slurmd -D ;;
     *) exit 2 ;;
 esac

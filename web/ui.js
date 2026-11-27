@@ -21,19 +21,13 @@ function node(tag, text, style) {
   if (style) item.className = style;
   return item;
 }
-async function api(path, body) {
-  const options =
-    body === undefined
-      ? {}
-      : {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-DFT-UI": "1" },
-          body: JSON.stringify(body),
-        };
-  const response = await fetch(path, options);
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "通信エラー");
-  return data;
+async function command(action, data = {}) {
+  const process = cockpit.spawn(
+    ["/usr/bin/python3", "-I", "/usr/share/cockpit/dft/jobs.py", action],
+    { err: "message" }
+  );
+  process.input(JSON.stringify(data));
+  return JSON.parse(await process);
 }
 function error(message) {
   el("error").textContent = message;
@@ -82,7 +76,7 @@ function showJobs(jobs) {
           if (!confirm("ジョブ " + job.id + " を取り消しますか？")) return;
           cancel.disabled = true;
           try {
-            await api("/api/jobs/" + job.id + "/cancel", {});
+            await command("cancel", {id: job.id});
             el("notice").textContent =
               "ジョブ " + job.id + " の取消を要求しました。";
             await refresh();
@@ -110,7 +104,7 @@ async function openLog(id) {
   el("log-text").textContent = "読み込み中…";
   viewer.showModal();
   try {
-    const result = await api("/api/log/" + id);
+    const result = await command("log", {id});
     if (el("log-title").textContent === "si-" + id + ".out")
       el("log-text").textContent = result.text || "出力待ち";
   } catch (e) {
@@ -135,7 +129,9 @@ async function refresh() {
   if (loading) return;
   loading = true;
   try {
-    const data = await api("/api/status");
+    const data = await command("status");
+    el("login-name").textContent = data.user;
+    el("directory").textContent = data.directory;
     showNodes(data.nodes);
     showJobs(data.jobs);
     showLogs(data.logs);
@@ -172,7 +168,7 @@ form.onsubmit = async (event) => {
   el("notice").textContent = "";
   const fields = form.elements;
   try {
-    const result = await api("/api/jobs", {
+    const result = await command("submit", {
       name: fields.namedItem("name").value,
       input: fields.input.value,
       memory: Number(fields.memory.value),
@@ -193,3 +189,5 @@ refresh();
 setInterval(() => {
   if (!document.hidden) refresh();
 }, 5000);
+
+el("logout").onclick = () => cockpit.logout();

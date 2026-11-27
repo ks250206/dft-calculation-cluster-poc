@@ -3,15 +3,17 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>DFT Cluster | ジョブ管理</title>
-  <link rel="stylesheet" href="/ui.css" />
+  <link rel="stylesheet" href="/cockpit/@localhost/dft/ui.css" />
   <header>
     <div class="bar">
       <b lang="en">DFT Cluster</b>
       <span>研究室計算基盤</span>
       <span class="user">
         利用者
-        <strong>lab</strong>
+        <strong id="login-name">…</strong>
       </span>
+      <a class="terminal-link" href="/cockpit/@localhost/system/terminal.html" target="_blank" rel="noopener">端末を開く</a>
+      <button id="logout">ログアウト</button>
     </div>
   </header>
   <main>
@@ -37,7 +39,7 @@
         <section>
           <div class="title">
             <h2>ジョブキュー</h2>
-            <span id="job-count" class="tag">lab</span>
+            <span id="job-count" class="tag">…</span>
           </div>
           <div class="scroll">
             <table>
@@ -58,7 +60,7 @@
         <section>
           <div class="title">
             <h2>計算ログ</h2>
-            <span class="meta">/project</span>
+            <span class="meta" id="directory"></span>
           </div>
           <div id="logs" class="logs">取得中…</div>
           <dialog id="viewer">
@@ -129,5 +131,6 @@
       </aside>
     </div>
   </main>
-  <script src="/ui.js" defer></script>
+  <script src="/cockpit/@localhost/base1/cockpit.js"></script>
+  <script src="/cockpit/@localhost/dft/ui.js" defer></script>
 </html>

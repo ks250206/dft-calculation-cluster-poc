@@ -5,16 +5,16 @@ up port="8787":
     ./cluster up
     ./cluster web-up "$1"
 
-# クラスタを起動し、ホスト上で Web UI をフォアグラウンド実行する
-start port="8787":
-    ./cluster up
-    ./cluster web --port "$1"
+alias start := up
+alias run := up
 
-alias run := start
-
-# 起動済みのクラスタに接続する Web UI を実行する
+# 起動済みのクラスタの認証付き Web UI を起動する
 web port="8787":
-    ./cluster web --port "$1"
+    ./cluster web-up "$1"
+
+# 研究室ユーザーの Web パスワードを対話形式で設定する
+passwd user:
+    ./cluster passwd "$1"
 
 # 計算ノードとジョブキューを表示する
 status:

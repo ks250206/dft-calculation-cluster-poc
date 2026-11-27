@@ -8,6 +8,10 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     && install -d -o lab -g lab -m 0750 /project \
     && install -d -m 1777 /scratch \
     && test -s /usr/share/espresso/pseudo/Si.pz-vbc.UPF
+COPY auth/users.conf /etc/dft-users.conf
+COPY auth/install-users /usr/local/sbin/dft-install-users
+RUN /usr/local/sbin/dft-install-users
+LABEL org.dft-cluster.accounts="1"
 COPY slurm.conf /etc/slurm/slurm.conf
 COPY entrypoint /usr/local/bin/dft-entrypoint
 COPY examples/ /opt/dft/examples/

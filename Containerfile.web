@@ -1,6 +1,10 @@
-FROM localhost/dft-slurm-poc:latest
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 \
-    && rm -rf /var/lib/apt/lists/*
-COPY entrypoint /usr/local/bin/dft-entrypoint
-COPY web/ /opt/dft/web/
+FROM localhost/dft-slurm-poc:accounts-v1
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      cockpit-ws cockpit-bridge cockpit-system dbus libpam-pwdfile apache2-utils python3 \
+    && rm -rf /var/lib/apt/lists/* \
+    && install -d -m 0700 /var/lib/dft-auth
+COPY auth/cockpit.pam /etc/pam.d/cockpit
+COPY auth/cockpit.conf /etc/cockpit/cockpit.conf
+COPY auth/password /usr/local/sbin/dft-passwd
+COPY web/ /usr/share/cockpit/dft/
 CMD ["web"]

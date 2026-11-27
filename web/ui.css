@@ -333,3 +333,12 @@ pre {
     min-height: 56px;
   }
 }
+.terminal-link, #logout {
+  color: white;
+  background: transparent;
+  font-size: .88rem;
+}
+.terminal-link:hover { text-decoration-thickness: 2px; }
+@media (max-width: 640px) {
+  .bar { flex-wrap: wrap; padding-block: .6rem; gap: .5rem; }
+}

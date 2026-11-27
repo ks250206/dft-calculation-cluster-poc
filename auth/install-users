@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -eu
+groupadd --system dft-users
+while read -r name uid extra; do
+    [[ -n $name && $name != \#* ]] || continue
+    [[ $name =~ ^[a-z][a-z0-9_-]{0,30}$ && $uid =~ ^[0-9]+$ && -z $extra ]] && (( uid >= 2000 && uid <= 60000 )) || exit 1
+    if [[ $name == lab ]]; then
+        [[ $(id -u lab) == "$uid" ]] || exit 1
+    else
+        groupadd -g "$uid" "$name"
+        useradd -m -u "$uid" -g "$name" -s /bin/bash "$name"
+    fi
+    usermod -aG dft-users "$name"
+    chmod 0700 "/home/$name"
+done < /etc/dft-users.conf

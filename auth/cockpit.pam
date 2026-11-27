@@ -1,0 +1,6 @@
+#%PAM-1.0
+auth requisite pam_succeed_if.so quiet user ingroup dft-users
+auth required pam_pwdfile.so pwdfile=/var/lib/dft-auth/passwords
+account required pam_succeed_if.so quiet user ingroup dft-users
+session required pam_unix.so
+session required pam_env.so
