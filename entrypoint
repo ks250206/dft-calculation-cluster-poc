@@ -22,6 +22,7 @@ install -m 0400 -o munge -g munge /keys/munge.key /etc/munge/munge.key
 runuser -u munge -- /usr/sbin/munged
 case "${1:-}" in
     control) exec /usr/sbin/slurmctld -D ;;
+    web)     exec runuser -u lab -- python3 /opt/dft/web/server.py --container ;;
     worker)  exec /usr/sbin/slurmd -D ;;
     *) exit 2 ;;
 esac

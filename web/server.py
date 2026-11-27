@@ -9,14 +9,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent
-CLUSTER = WEB.parent / "cluster"
+SLURM_PREFIX = [str(WEB.parent / "cluster"), "exec"]
 ASSETS = {"/": ("index.html", "text/html"), "/ui.css": ("ui.css", "text/css"),
           "/ui.js": ("ui.js", "text/javascript")}
 INPUT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,90}\.in")
 
 
 def run(*args):
-    result = subprocess.run([str(CLUSTER), "exec", *args], capture_output=True,
+    result = subprocess.run([*SLURM_PREFIX, *args], capture_output=True,
                             timeout=15, stdin=subprocess.DEVNULL)
     if result.returncode:
         raise RuntimeError(result.stderr.decode(errors="replace").strip()[-600:]
@@ -125,8 +125,12 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8787)
-    port = parser.parse_args().port
-    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+    parser.add_argument("--container", action="store_true", help="Use the container's Slurm client")
+    args = parser.parse_args()
+    if args.container:
+        SLURM_PREFIX = []
+    address = "0.0.0.0" if args.container else "127.0.0.1"
+    with ThreadingHTTPServer((address, args.port), Handler) as server:
         print(f"DFT Cluster  http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()

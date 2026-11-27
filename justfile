@@ -1,13 +1,16 @@
 set positional-arguments
 
-# クラスタを起動し、Web UI をフォアグラウンドで実行する
-start port="8787": up (web port)
+# クラスタと Web UI をバックグラウンドで起動する
+up port="8787":
+    ./cluster up
+    ./cluster web-up "$1"
+
+# クラスタを起動し、ホスト上で Web UI をフォアグラウンド実行する
+start port="8787":
+    ./cluster up
+    ./cluster web --port "$1"
 
 alias run := start
-
-# クラスタを起動し、計算ノードの登録を待つ
-up:
-    ./cluster up
 
 # 起動済みのクラスタに接続する Web UI を実行する
 web port="8787":
@@ -33,6 +36,6 @@ exec +command:
 build:
     ./cluster build
 
-# クラスタを停止し、共有データを保持する
+# Web UI とクラスタを停止し、共有データを保持する
 down:
     ./cluster down

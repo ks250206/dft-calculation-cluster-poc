@@ -3,36 +3,63 @@ set -euo pipefail
 cd "$(dirname "$0")"
 name=dft-slurm-poc
 image=localhost/$name
+web_image=localhost/$name-web
 hosts=(control worker1 worker2)
 
-build() { podman build -t "$image" .; }
+build_web() { podman build -f Containerfile.web -t "$web_image" .; }
 
 run_user() {
     podman exec -i --user lab --env HOME=/home/lab --workdir /project "$name-control" "$@"
 }
 
 start_node() {
-    local host=$1 role=worker
-    local mounts=()
+    local host=$1 role=worker node_image=$image
+    local options=(--volume "$name-keys:/keys:ro" --volume "$name-project:/project")
     if [[ $host == control ]]; then
         role=control
-        mounts+=(--volume "$name-state:/var/lib/slurm/controller")
+        options+=(--volume "$name-state:/var/lib/slurm/controller")
+    elif [[ $host == web ]]; then
+        role=web
+        node_image=$web_image
+        options+=(--publish "127.0.0.1:$2:8787")
     fi
     if podman container exists "$name-$host"; then
         podman start "$name-$host" >/dev/null
     else
         podman run -d --init --name "$name-$host" --hostname "$host" \
             --network "$name" --network-alias "$host" \
-            --volume "$name-keys:/keys:ro" --volume "$name-project:/project" \
-            "${mounts[@]}" "$image" "$role" >/dev/null
+            "${options[@]}" "$node_image" "$role" >/dev/null
     fi
 }
 
 case ${1:-help} in
-    build) build ;;
+    build) podman build -t "$image" .; build_web ;;
+    web-up)
+        port=${2:-8787}
+        if [[ ! $port =~ ^[1-9][0-9]{0,4}$ ]] || (( port > 65535 )); then
+            echo "Invalid web port: $port" >&2
+            exit 1
+        fi
+        podman image exists "$web_image" || build_web
+        start_node web "$port"
+        binding=$(podman port "$name-web" 8787/tcp)
+        if [[ $binding != "127.0.0.1:$port" ]]; then
+            echo "Web UI already configured on $binding. Use just down before changing ports." >&2
+            exit 1
+        fi
+        for ((i=0; i<30; i++)); do
+            if podman exec "$name-web" python3 -c 'from urllib.request import urlopen; urlopen("http://127.0.0.1:8787/api/status", timeout=5).read()' 2>/dev/null; then
+                echo "Web UI: http://127.0.0.1:$port"
+                exit 0
+            fi
+            sleep 1
+        done
+        podman logs --tail 20 "$name-web" >&2
+        exit 1
+        ;;
     web) shift; exec python3 web/server.py "$@" ;;
     up)
-        podman image exists "$image" || build
+        podman image exists "$image" || podman build -t "$image" .
         podman network exists "$name" || podman network create "$name" >/dev/null
         for volume in keys state project; do
             podman volume exists "$name-$volume" || podman volume create "$name-$volume" >/dev/null
@@ -57,13 +84,13 @@ case ${1:-help} in
     qe) shift; run_user sbatch /opt/dft/examples/si.sbatch "$@" ;;
     exec) shift; run_user "$@" ;;
     down)
-        for host in worker2 worker1 control; do
+        for host in web worker2 worker1 control; do
             if podman container exists "$name-$host"; then
                 podman stop "$name-$host" >/dev/null
                 podman rm "$name-$host" >/dev/null
             fi
         done
         ;;
-    *) echo 'Usage: ./cluster {up|status|web [--port PORT]|queue-test|qe|exec COMMAND...|down|build}' >&2
+    *) echo 'Usage: ./cluster {up|status|web-up [PORT]|web [--port PORT]|queue-test|qe|exec COMMAND...|down|build}' >&2
        [[ ${1:-help} == help ]] ;;
 esac
