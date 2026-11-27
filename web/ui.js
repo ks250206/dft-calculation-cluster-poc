@@ -24,7 +24,7 @@ function node(tag, text, style) {
 async function command(action, data = {}) {
   const process = cockpit.spawn(
     ["/usr/bin/python3", "-I", "/usr/share/cockpit/dft/jobs.py", action],
-    { err: "message" }
+    { err: "message" },
   );
   process.input(JSON.stringify(data));
   return JSON.parse(await process);
@@ -32,32 +32,6 @@ async function command(action, data = {}) {
 function error(message) {
   el("error").textContent = message;
   el("error").hidden = !message;
-}
-function showNodes(nodes) {
-  const cards = nodes.map((info) => {
-    const card = node("article", undefined, "node");
-    const top = node("div", undefined, "node-top");
-    const color = info.state === "idle" ? "idle" : info.used ? "busy" : "";
-    top.append(
-      node("h3", info.name),
-      node("span", states[info.state] || info.state, "state " + color),
-    );
-    card.append(
-      top,
-      node(
-        "p",
-        "空き CPU " +
-          info.idle +
-          " / " +
-          info.total +
-          "　·　メモリ " +
-          info.memory +
-          " MiB",
-      ),
-    );
-    return card;
-  });
-  el("nodes").replaceChildren(...cards);
 }
 function showJobs(jobs) {
   el("job-count").textContent = jobs.length + " 件";
@@ -76,7 +50,7 @@ function showJobs(jobs) {
           if (!confirm("ジョブ " + job.id + " を取り消しますか？")) return;
           cancel.disabled = true;
           try {
-            await command("cancel", {id: job.id});
+            await command("cancel", { id: job.id });
             el("notice").textContent =
               "ジョブ " + job.id + " の取消を要求しました。";
             await refresh();
@@ -104,7 +78,7 @@ async function openLog(id) {
   el("log-text").textContent = "読み込み中…";
   viewer.showModal();
   try {
-    const result = await command("log", {id});
+    const result = await command("log", { id });
     if (el("log-title").textContent === "si-" + id + ".out")
       el("log-text").textContent = result.text || "出力待ち";
   } catch (e) {
@@ -124,6 +98,7 @@ function showLogs(logs) {
 }
 function updateSubmit() {
   el("submit-button").disabled = !online || submitting;
+  el("reserve-button").disabled = !online || bookingBusy;
 }
 async function refresh() {
   if (loading) return;
@@ -132,7 +107,7 @@ async function refresh() {
     const data = await command("status");
     el("login-name").textContent = data.user;
     el("directory").textContent = data.directory;
-    showNodes(data.nodes);
+    displayDashboard(data);
     showJobs(data.jobs);
     showLogs(data.logs);
     const select = form.elements.input;
@@ -171,6 +146,7 @@ form.onsubmit = async (event) => {
     const result = await command("submit", {
       name: fields.namedItem("name").value,
       input: fields.input.value,
+      reservation: fields.reservation.value,
       memory: Number(fields.memory.value),
       minutes: Number(fields.minutes.value),
     });
@@ -185,6 +161,7 @@ form.onsubmit = async (event) => {
 };
 el("close").onclick = () => el("viewer").close();
 el("refresh").onclick = refresh;
+initDashboard();
 refresh();
 setInterval(() => {
   if (!document.hidden) refresh();

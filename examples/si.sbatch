@@ -12,5 +12,5 @@ scratch=$(mktemp -d "/scratch/si-${SLURM_JOB_ID}.XXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
 cd "$scratch"
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
-echo "job=$SLURM_JOB_ID node=$(hostname) scratch=$scratch"
+echo "job=$SLURM_JOB_ID node=$(hostname) scratch=$scratch input=$input"
 pw.x -in "$input"

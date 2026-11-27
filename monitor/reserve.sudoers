@@ -1,0 +1,1 @@
+%dft-users ALL=(slurm) NOPASSWD: /usr/local/libexec/dft-reserve ""

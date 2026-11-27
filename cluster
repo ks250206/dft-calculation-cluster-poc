@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 name=dft-slurm-poc
-image=localhost/$name:accounts-v1
-web_image=localhost/$name-web:accounts-v1
+image=localhost/$name:dashboard-v1
+web_image=localhost/$name-web:dashboard-v1
 hosts=(control worker1 worker2)
 
 build_web() { podman build -f Containerfile.web -t "$web_image" .; }
@@ -14,7 +14,9 @@ run_user() {
 
 start_node() {
     local host=$1 role=worker node_image=$image
-    local options=(--volume "$name-home:/home" --volume "$name-keys:/keys:ro" --volume "$name-project:/project")
+    local dashboard_mode=rw
+    [[ $host != web ]] || dashboard_mode=ro
+    local options=(--volume "$name-dashboard:/var/lib/dft-dashboard:$dashboard_mode" --volume "$name-home:/home" --volume "$name-keys:/keys:ro" --volume "$name-project:/project")
     if [[ $host == control ]]; then
         role=control
         options+=(--volume "$name-state:/var/lib/slurm/controller")
@@ -32,11 +34,11 @@ start_node() {
     fi
 }
 
-# A previous web container serves an unauthenticated dashboard. Never reuse it.
+# Reject older containers before starting a mixed-version cluster.
 if [[ ${1:-} == up || ${1:-} == web-up ]]; then
     for host in "${hosts[@]}" web; do
         if podman container exists "$name-$host" &&
-            [[ $(podman inspect --format '{{ index .Config.Labels "org.dft-cluster.accounts" }}' "$name-$host") != 1 ]]; then
+            [[ $(podman inspect --format '{{ index .Config.Labels "org.dft-cluster.dashboard" }}' "$name-$host") != 1 ]]; then
             echo "Older cluster containers found. Finish active jobs, then run: just down && just up" >&2
             exit 1
         fi
@@ -76,16 +78,16 @@ case ${1:-help} in
     up)
         podman image exists "$image" || podman build -t "$image" .
         podman network exists "$name" || podman network create "$name" >/dev/null
-        for volume in keys state project home auth; do
+        for volume in keys state project home auth dashboard; do
             podman volume exists "$name-$volume" || podman volume create "$name-$volume" >/dev/null
         done
-        podman run --rm --network none --volume "$name-home:/home" --volume "$name-keys:/keys" \
+        podman run --rm --network none --volume "$name-dashboard:/var/lib/dft-dashboard" --volume "$name-home:/home" --volume "$name-keys:/keys" \
             --volume "$name-project:/project" --volume "$name-state:/var/lib/slurm/controller" \
             "$image" init
         for host in "${hosts[@]}"; do start_node "$host"; done
         for ((i=0; i<60; i++)); do
             if nodes=$(run_user sinfo -N -h -o '%N %T' 2>/dev/null) &&
-                [[ $(grep -Ec '^worker[12] (idle|allocated|mixed|completing)$' <<< "$nodes") == 2 ]]; then
+                [[ $(grep -Ec '^worker[12] (idle|allocated|mixed|completing|reserved|planned)$' <<< "$nodes") == 2 ]]; then
                 echo "$nodes"
                 exit 0
             fi

@@ -1,10 +1,14 @@
-FROM localhost/dft-slurm-poc:accounts-v1
+FROM localhost/dft-slurm-poc:dashboard-v1
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      cockpit-ws cockpit-bridge cockpit-system dbus libpam-pwdfile apache2-utils python3 \
+      cockpit-ws cockpit-bridge cockpit-system dbus libpam-pwdfile apache2-utils sudo \
     && rm -rf /var/lib/apt/lists/* \
     && install -d -m 0700 /var/lib/dft-auth
 COPY auth/cockpit.pam /etc/pam.d/cockpit
 COPY auth/cockpit.conf /etc/cockpit/cockpit.conf
 COPY auth/password /usr/local/sbin/dft-passwd
+COPY monitor/reserve /usr/local/libexec/dft-reserve
+COPY monitor/reserve.sudoers /etc/sudoers.d/dft-reserve
+RUN chmod 0440 /etc/sudoers.d/dft-reserve && visudo -cf /etc/sudoers
 COPY web/ /usr/share/cockpit/dft/
+RUN chmod 0755 /usr/share/cockpit/dft && chmod 0644 /usr/share/cockpit/dft/*
 CMD ["web"]

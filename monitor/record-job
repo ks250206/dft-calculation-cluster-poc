@@ -1,0 +1,19 @@
+#!/usr/bin/python3 -I
+"""Slurm jobcomp/script hook. Only the controller writes the history."""
+import os
+import sqlite3
+from pathlib import Path
+
+env = os.environ
+directory = Path("/var/lib/dft-dashboard/history") / str(int(env["UID"]))
+if directory.is_dir():  # Cluster members are provisioned by the init container.
+    os.umask(0o027)
+    with sqlite3.connect(directory / "jobs.db", timeout=10) as db:
+        db.execute("""CREATE TABLE IF NOT EXISTS jobs
+            (id INTEGER, submitted INTEGER, name TEXT, state TEXT, start INTEGER,
+             end INTEGER, nodes TEXT, exit_code TEXT, PRIMARY KEY (id, submitted))""")
+        db.execute("CREATE INDEX IF NOT EXISTS jobs_end ON jobs(end DESC, id DESC)")
+        db.execute("INSERT OR REPLACE INTO jobs VALUES (?,?,?,?,?,?,?,?)",
+                   (int(env["JOBID"]), int(env["SUBMIT"]), env.get("JOBNAME", ""),
+                    env["JOBSTATE"], int(env["START"]), int(env["END"]),
+                    env.get("NODES", ""), env.get("EXITCODE", "")))

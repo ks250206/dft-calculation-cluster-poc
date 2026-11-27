@@ -1,0 +1,49 @@
+#!/usr/bin/python3 -I
+"""Narrow sudo entry point running as SlurmUser. Identity comes from sudo."""
+import datetime
+import json
+import os
+import pwd
+import re
+import secrets
+import subprocess
+import sys
+import time
+
+
+def main():
+    user = pwd.getpwuid(int(os.environ["SUDO_UID"]))
+    prefix = f"dft-u{user.pw_uid}-"
+    request = json.loads(sys.stdin.buffer.readline(2048))
+    if not isinstance(request, dict):
+        raise ValueError("予約の形式が不正です。")
+    if request.get("action") == "remove":
+        name = request.get("name")
+        if not isinstance(name, str) or not re.fullmatch(prefix + r"[0-9a-f]{16}", name):
+            raise ValueError("自分の予約のみ取り消せます。")
+        args = ["delete", "ReservationName=" + name]
+    elif request.get("action") == "create":
+        start, minutes, node = (request.get(k) for k in ("start", "minutes", "node"))
+        if node not in ("worker1", "worker2") or type(minutes) is not int or not 1 <= minutes <= 60:
+            raise ValueError("ノードと予約時間（1〜60分）を確認してください。")
+        if type(start) is not int or not time.time() < start < 2**31:
+            raise ValueError("将来の開始日時を選んでください。")
+        stamp = datetime.datetime.fromtimestamp(start, datetime.timezone.utc)
+        name = prefix + secrets.token_hex(8)
+        args = ["create", "reservation", "ReservationName=" + name, "Users=" + user.pw_name,
+                "Nodes=" + node, "PartitionName=cpu", "Duration=" + str(minutes),
+                "StartTime=" + stamp.strftime("%Y-%m-%dT%H:%M:%S")]
+    else:
+        raise ValueError("予約操作が不正です。")
+    result = subprocess.run(["/usr/bin/scontrol", *args], capture_output=True, text=True,
+                            cwd="/", env={"PATH": "/usr/bin:/bin", "TZ": "UTC"}, timeout=15)
+    if result.returncode:
+        raise ValueError(result.stderr.strip() or result.stdout.strip() or "予約を変更できません。")
+    return {"name": name}
+
+
+if __name__ == "__main__":
+    try:
+        print(json.dumps(main()))
+    except (ValueError, KeyError, OSError, subprocess.TimeoutExpired) as error:
+        sys.exit(str(error))

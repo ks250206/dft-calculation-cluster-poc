@@ -12,26 +12,48 @@
         利用者
         <strong id="login-name">…</strong>
       </span>
-      <a class="terminal-link" href="/cockpit/@localhost/system/terminal.html" target="_blank" rel="noopener">端末を開く</a>
+      <button
+        class="terminal-link"
+        id="toggle-terminal"
+        aria-controls="console"
+        aria-expanded="false"
+      >
+        端末
+      </button>
       <button id="logout">ログアウト</button>
     </div>
   </header>
   <main>
+    <section id="console" hidden>
+      <div class="title">
+        <h2>シェル端末</h2>
+        <button id="hide-terminal">折りたたむ</button>
+      </div>
+      <iframe id="shell" title="ログインユーザーの対話シェル"></iframe>
+    </section>
     <div class="heading">
-      <h1>ジョブ管理</h1>
+      <h1>クラスタモニター</h1>
       <div class="sync">
         <span id="updated">接続中…</span>
         <button id="refresh">更新</button>
       </div>
     </div>
     <p role="alert" id="error" hidden></p>
-    <div class="layout">
+    <nav class="views" aria-label="表示の切替">
+      <button data-view="overview" aria-pressed="true">モニター</button>
+      <button data-view="archive" aria-pressed="false">ジョブ履歴</button>
+      <button data-view="bookings" aria-pressed="false">予約カレンダー</button>
+    </nav>
+    <div id="overview" class="layout">
       <div class="monitor">
         <section>
           <div class="title">
             <h2>計算ノード</h2>
             <span class="tag">cpu</span>
           </div>
+          <p class="hint">
+            直近5分 · CPU は1コアを100%、メモリはプロセスの RSS 合計を表示
+          </p>
           <div id="nodes" class="nodes" aria-label="計算ノードの状態">
             取得中…
           </div>
@@ -63,14 +85,6 @@
             <span class="meta" id="directory"></span>
           </div>
           <div id="logs" class="logs">取得中…</div>
-          <dialog id="viewer">
-            <div class="title">
-              <h2 id="log-title">計算ログ</h2>
-              <button id="close">閉じる</button>
-            </div>
-            <p class="meta">末尾 64 KiB</p>
-            <pre id="log-text"></pre>
-          </dialog>
         </section>
       </div>
       <aside>
@@ -95,6 +109,12 @@
               SCF 入力
               <select name="input">
                 <option value="">Si 結晶 · 同梱サンプル</option>
+              </select>
+            </label>
+            <label>
+              利用する予約
+              <select name="reservation">
+                <option value="">通常のキュー</option>
               </select>
             </label>
             <div class="fields">
@@ -130,7 +150,99 @@
         </section>
       </aside>
     </div>
+    <section id="archive" hidden>
+      <div class="title">
+        <h2>自分のジョブ履歴</h2>
+        <span class="meta">最新100件</span>
+      </div>
+      <p class="hint">Slurm を経由して終了したジョブを記録します。</p>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>ID / 名前</th>
+              <th>結果</th>
+              <th>開始</th>
+              <th>終了</th>
+              <th>ノード</th>
+              <th>終了コード</th>
+              <th>出力</th>
+            </tr>
+          </thead>
+          <tbody id="history"></tbody>
+        </table>
+      </div>
+      <p class="empty" id="history-empty">履歴を取得中…</p>
+    </section>
+    <div id="bookings" class="layout" hidden>
+      <section>
+        <div class="title">
+          <h2 id="month-title">予約カレンダー</h2>
+          <div class="month-nav">
+            <button id="prev-month" aria-label="前の月">前月</button>
+            <button id="today">今日</button>
+            <button id="next-month" aria-label="次の月">翌月</button>
+          </div>
+        </div>
+        <div class="weekdays" aria-hidden="true">
+          <span>日</span>
+          <span>月</span>
+          <span>火</span>
+          <span>水</span>
+          <span>木</span>
+          <span>金</span>
+          <span>土</span>
+        </div>
+        <div class="calendar" id="calendar"></div>
+        <div class="title agenda-head">
+          <h2 id="day-title">選択日の予約</h2>
+          <span class="meta" id="zone"></span>
+        </div>
+        <div id="agenda"></div>
+      </section>
+      <section class="composer">
+        <div class="title"><h2>ノードを予約</h2></div>
+        <form id="reserve-form">
+          <label>
+            計算ノード
+            <select name="worker">
+              <option>worker1</option>
+              <option>worker2</option>
+            </select>
+          </label>
+          <label>
+            開始日時
+            <input name="start" type="datetime-local" required />
+          </label>
+          <label>
+            利用時間 (分)
+            <input
+              name="duration"
+              type="number"
+              min="1"
+              max="60"
+              value="30"
+              required
+            />
+          </label>
+          <button class="primary" id="reserve-button" disabled>予約する</button>
+        </form>
+        <p class="hint">
+          予約後、ジョブ投入時に「利用する予約」を選んでください。
+        </p>
+        <p id="booking-message" role="status"></p>
+      </section>
+    </div>
+    <dialog id="viewer">
+      <div class="title">
+        <h2 id="log-title">計算ログ</h2>
+        <button id="close">閉じる</button>
+      </div>
+      <p class="meta">末尾 64 KiB</p>
+      <pre id="log-text"></pre>
+    </dialog>
   </main>
   <script src="/cockpit/@localhost/base1/cockpit.js"></script>
+  <script src="/cockpit/@localhost/dft/dashboard.js" defer></script>
   <script src="/cockpit/@localhost/dft/ui.js" defer></script>
 </html>

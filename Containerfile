@@ -11,7 +11,10 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
 COPY auth/users.conf /etc/dft-users.conf
 COPY auth/install-users /usr/local/sbin/dft-install-users
 RUN /usr/local/sbin/dft-install-users
-LABEL org.dft-cluster.accounts="1"
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 \
+    && rm -rf /var/lib/apt/lists/*
+LABEL org.dft-cluster.dashboard="1"
+COPY monitor/record-job monitor/sample-worker.py /opt/dft/monitor/
 COPY slurm.conf /etc/slurm/slurm.conf
 COPY entrypoint /usr/local/bin/dft-entrypoint
 COPY examples/ /opt/dft/examples/
