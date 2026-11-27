@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd /project
+if [[ $(sinfo -Nh -o '%T' | grep -cx idle) != 2 ]]; then
+    echo 'This demonstration needs both workers idle.' >&2
+    exit 1
+fi
+run=$(mktemp -d /project/queue-test.XXXXXX)
+cd "$run"
+ids=()
+cleanup() {
+    touch release
+    if [[ ${#ids[@]} -gt 0 ]]; then scancel "${ids[@]}" 2>/dev/null || true; fi
+}
+trap cleanup EXIT
+for i in 1 2 3; do
+    ids+=("$(sbatch --parsable -N1 -n1 --mem=64M --time=00:03:00 --job-name=queue-test \
+        --output='%j.out' --wrap='hostname; while [ ! -f release ]; do sleep 1; done')")
+done
+csv=$(IFS=,; echo "${ids[*]}")
+for ((i=0; i<60; i++)); do
+    snapshot=$(squeue -hj "$csv" -o '%i %T %N %R')
+    if [[ $(awk '$2=="RUNNING"{print $3}' <<< "$snapshot" | sort -u | wc -l) -eq 2 ]] &&
+       [[ $(awk '$2=="PENDING"{n++} END{print n+0}' <<< "$snapshot") -eq 1 ]]; then
+        break
+    fi
+    sleep 1
+done
+printf '%s\n' "$snapshot" | tee queue.txt
+[[ $i -lt 60 ]] || { echo 'Queue distribution timed out.' >&2; exit 1; }
+touch release
+for id in "${ids[@]}"; do
+    for ((i=0; i<90; i++)); do
+        record=$(scontrol show job -o "$id")
+        [[ $record != *'JobState=COMPLETED '* ]] || break
+        if [[ $record =~ JobState=(FAILED|CANCELLED|TIMEOUT|NODE_FAIL) ]]; then
+            echo "$record" >&2; exit 1
+        fi
+        sleep 1
+    done
+    [[ $i -lt 90 && $record == *'ExitCode=0:0 '* ]]
+    printf '%s COMPLETED %s\n' "$id" "$(cat "$id.out")" | tee -a completed.txt
+done
+trap - EXIT
+echo "$run"

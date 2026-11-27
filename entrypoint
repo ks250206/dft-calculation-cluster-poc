@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ ${1:-} == init ]]; then
+    # The launcher runs this once before any daemons start. Publish only a complete key.
+    if [[ ! -s /keys/munge.key ]]; then
+        tmp=$(mktemp /keys/.munge.XXXXXX)
+        head -c 128 /dev/urandom > "$tmp"
+        chown munge:munge "$tmp"
+        chmod 0400 "$tmp"
+        ln "$tmp" /keys/munge.key || test -s /keys/munge.key
+        rm -f "$tmp"
+    fi
+    chown lab:lab /project
+    chmod 0750 /project
+    chown slurm:slurm /var/lib/slurm/controller
+    chmod 0750 /var/lib/slurm/controller
+    exit 0
+fi
+
+install -d -m 0755 -o munge -g munge /run/munge
+install -m 0400 -o munge -g munge /keys/munge.key /etc/munge/munge.key
+runuser -u munge -- /usr/sbin/munged
+case "${1:-}" in
+    control) exec /usr/sbin/slurmctld -D ;;
+    worker)  exec /usr/sbin/slurmd -D ;;
+    *) exit 2 ;;
+esac
