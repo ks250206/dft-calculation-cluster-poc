@@ -30,6 +30,7 @@ start_node() {
 
 case ${1:-help} in
     build) build ;;
+    web) shift; exec python3 web/server.py "$@" ;;
     up)
         podman image exists "$image" || build
         podman network exists "$name" || podman network create "$name" >/dev/null
@@ -63,6 +64,6 @@ case ${1:-help} in
             fi
         done
         ;;
-    *) echo 'Usage: ./cluster {up|status|queue-test|qe|exec COMMAND...|down|build}' >&2
+    *) echo 'Usage: ./cluster {up|status|web [--port PORT]|queue-test|qe|exec COMMAND...|down|build}' >&2
        [[ ${1:-help} == help ]] ;;
 esac

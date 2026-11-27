@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DFT Cluster | ジョブ管理</title>
+  <link rel="stylesheet" href="/ui.css" />
+  <header>
+    <div class="bar">
+      <b lang="en">DFT Cluster</b>
+      <span>研究室計算基盤</span>
+      <span class="user">
+        利用者
+        <strong>lab</strong>
+      </span>
+    </div>
+  </header>
+  <main>
+    <div class="heading">
+      <h1>ジョブ管理</h1>
+      <div class="sync">
+        <span id="updated">接続中…</span>
+        <button id="refresh">更新</button>
+      </div>
+    </div>
+    <p role="alert" id="error" hidden></p>
+    <div class="layout">
+      <div class="monitor">
+        <section>
+          <div class="title">
+            <h2>計算ノード</h2>
+            <span class="tag">cpu</span>
+          </div>
+          <div id="nodes" class="nodes" aria-label="計算ノードの状態">
+            取得中…
+          </div>
+        </section>
+        <section>
+          <div class="title">
+            <h2>ジョブキュー</h2>
+            <span id="job-count" class="tag">lab</span>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID / 名前</th>
+                  <th>状態</th>
+                  <th>ノード / 理由</th>
+                  <th>経過</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="jobs"></tbody>
+            </table>
+          </div>
+          <p class="empty" id="empty">取得中…</p>
+        </section>
+        <section>
+          <div class="title">
+            <h2>計算ログ</h2>
+            <span class="meta">/project</span>
+          </div>
+          <div id="logs" class="logs">取得中…</div>
+          <dialog id="viewer">
+            <div class="title">
+              <h2 id="log-title">計算ログ</h2>
+              <button id="close">閉じる</button>
+            </div>
+            <p class="meta">末尾 64 KiB</p>
+            <pre id="log-text"></pre>
+          </dialog>
+        </section>
+      </div>
+      <aside>
+        <section class="composer">
+          <div class="title"><h2>ジョブ投入</h2></div>
+          <p class="app-name">
+            Quantum ESPRESSO
+            <span>pw.x</span>
+          </p>
+          <form id="submit">
+            <label>
+              ジョブ名
+              <input
+                name="name"
+                value="si-scf"
+                maxlength="40"
+                pattern="[A-Za-z0-9_][A-Za-z0-9_.\-]{0,39}"
+                required
+              />
+            </label>
+            <label>
+              SCF 入力
+              <select name="input">
+                <option value="">Si 結晶 · 同梱サンプル</option>
+              </select>
+            </label>
+            <div class="fields">
+              <label>
+                メモリ (MiB)
+                <input
+                  type="number"
+                  name="memory"
+                  value="512"
+                  min="1"
+                  max="768"
+                  required
+                />
+              </label>
+              <label>
+                制限時間 (分)
+                <input
+                  type="number"
+                  name="minutes"
+                  value="5"
+                  min="1"
+                  max="60"
+                  required
+                />
+              </label>
+            </div>
+            <p class="resources">cpu パーティション · 1 ノード / 1 CPU</p>
+            <button class="primary" id="submit-button" disabled>
+              キューに投入
+            </button>
+            <p id="notice" role="status"></p>
+          </form>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <script src="/ui.js" defer></script>
+</html>
